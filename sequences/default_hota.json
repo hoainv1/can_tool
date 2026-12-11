@@ -1,0 +1,258 @@
+{
+  "format": "stla-dcsd-sequence",
+  "version": 1,
+  "name": "Default ECU programming flow",
+  "description": "CS-11825 Pre-Programming Sequence (Figure 3, P1-P4) and Major-Programming Sequence (Figure 4, steps A-M without H), as recorded in swdownload_flow.md.",
+  "options": {
+    "fingerprint": "00 00 8B 1A 06 03 FF FF FF FF",
+    "security_level": 5,
+    "read_identification": true,
+    "functional": true,
+    "fingerprint_before_erase": false,
+    "reset_on_failure": true,
+    "p2_ms": 2000,
+    "p2star_ms": 12000,
+    "tester_present_ms": 4000,
+    "functional_gap_ms": 100
+  },
+  "stages": [
+    {
+      "code": "P1",
+      "title": "Extended Diagnostic Session",
+      "requires": ["functional"],
+      "detail": "Diagnostic Session Control: 10 83  (global {fid}, no response)",
+      "steps": [
+        {
+          "type": "functional",
+          "label": "Pre-Programming 1/4 - Diagnostic Session Control - Extended Diagnostic Session",
+          "pdu": "10 83"
+        }
+      ]
+    },
+    {
+      "code": "P2",
+      "title": "DTC Setting Off",
+      "requires": ["functional"],
+      "detail": "Control DTC Setting: 85 82  (global {fid}, no response)",
+      "steps": [
+        {
+          "type": "functional",
+          "label": "Pre-Programming 2/4 - Control DTC Setting - DTC Setting Off",
+          "pdu": "85 82"
+        }
+      ]
+    },
+    {
+      "code": "P3",
+      "title": "Disable Fail Safe Reaction",
+      "requires": ["functional"],
+      "detail": "Routine Control: 31 81 FF 05  (global {fid}, no response)",
+      "steps": [
+        {
+          "type": "functional",
+          "label": "Pre-Programming 3/4 - Routine Control - Disable Fail Safe Reaction",
+          "pdu": "31 81 FF 05"
+        }
+      ]
+    },
+    {
+      "code": "P4",
+      "title": "Disable Message Transmission",
+      "requires": ["functional"],
+      "detail": "Communication Control: 28 81 01  (global {fid}, no response)",
+      "steps": [
+        {
+          "type": "functional",
+          "label": "Pre-Programming 4/4 - Communication Control - Disable Message Transmission",
+          "pdu": "28 81 01"
+        }
+      ]
+    },
+    {
+      "code": "A",
+      "title": "Preconditions",
+      "steps": [
+        {
+          "type": "request",
+          "label": "Check Programming Preconditions",
+          "pdu": "31 01 FF 03",
+          "routine_status": true,
+          "what": "programming preconditions",
+          "hint": "a condition failed, e.g. low/high battery voltage"
+        }
+      ]
+    },
+    {
+      "code": "B",
+      "title": "Programming Session",
+      "steps": [
+        {"type": "request", "label": "Programming Session", "pdu": "10 02", "expect": "50 02"}
+      ]
+    },
+    {
+      "code": "C",
+      "title": "ECU Identification",
+      "requires": ["identification"],
+      "steps": [
+        {
+          "type": "request",
+          "label": "Read Diagnostic Version/Variant",
+          "pdu": "22 F1 00",
+          "expect": "62 F1 00",
+          "informative": true,
+          "detail": "version/variant {data}"
+        }
+      ]
+    },
+    {
+      "code": "D",
+      "title": "Security Access",
+      "steps": [
+        {"type": "security_access"}
+      ]
+    },
+    {
+      "code": "E",
+      "title": "Write Fingerprint",
+      "steps": [
+        {
+          "type": "request",
+          "label": "Write Fingerprint",
+          "pdu": "2E F1 5A {fingerprint}",
+          "expect": "6E F1 5A"
+        },
+        {"type": "tester_present", "action": "start"}
+      ]
+    },
+    {
+      "code": "F",
+      "title": "Pre-Download Validation",
+      "requires": ["driver"],
+      "steps": [
+        {"type": "request_download", "label": "Request Download (flash driver)", "image": "driver"},
+        {"type": "transfer_data", "label": "Flash driver", "image": "driver"},
+        {"type": "request", "label": "Transfer Exit (flash driver)", "pdu": "37", "expect": "77"},
+        {
+          "type": "request",
+          "label": "Check Routine (flash driver)",
+          "pdu": "31 01 FF 01 00 04 {crc32:driver}",
+          "check": true,
+          "routine_status": true,
+          "what": "check routine",
+          "hint": "CRC/signature mismatch - the ECU will NOT be reset into this image",
+          "detail": "flash driver verified, CRC {crc32:driver}"
+        }
+      ]
+    },
+    {
+      "code": "G",
+      "title": "Erase Memory",
+      "steps": [
+        {
+          "type": "request",
+          "label": "Write Fingerprint (before erase)",
+          "pdu": "2E F1 5A {fingerprint}",
+          "expect": "6E F1 5A",
+          "requires": ["fingerprint_before_erase"]
+        },
+        {
+          "type": "request",
+          "label": "Erase Memory",
+          "pdu": "31 01 FF 00",
+          "routine_status": true,
+          "what": "erase routine",
+          "hint": "the flash could not be erased"
+        }
+      ]
+    },
+    {
+      "code": "I",
+      "title": "Request Download",
+      "steps": [
+        {"type": "request_download", "label": "Request Download (application)", "image": "app"}
+      ]
+    },
+    {
+      "code": "J",
+      "title": "Transfer Data",
+      "weight": 6.0,
+      "steps": [
+        {"type": "transfer_data", "label": "Application", "image": "app"}
+      ]
+    },
+    {
+      "code": "K",
+      "title": "Transfer Exit",
+      "steps": [
+        {"type": "request", "label": "Transfer Exit (application)", "pdu": "37", "expect": "77"}
+      ]
+    },
+    {
+      "code": "L",
+      "title": "Verify Programming",
+      "steps": [
+        {
+          "type": "request",
+          "label": "Check Routine (application)",
+          "pdu": "31 01 FF 01 00 04 {crc32:app}",
+          "check": true,
+          "routine_status": true,
+          "what": "check routine",
+          "hint": "CRC/signature mismatch - the ECU will NOT be reset into this image",
+          "detail": "application verified, CRC {crc32:app}"
+        }
+      ]
+    },
+    {
+      "code": "M",
+      "title": "ECU Reset",
+      "steps": [
+        {"type": "tester_present", "action": "stop"},
+        {"type": "request", "label": "ECU Reset", "pdu": "11 01", "expect": "51 01"},
+        {"type": "functional", "label": "network restore", "pdu": "10 83", "requires": ["functional"]},
+        {"type": "functional", "label": "network restore", "pdu": "28 80 01", "requires": ["functional"]},
+        {"type": "functional", "label": "network restore", "pdu": "31 82 FF 05", "requires": ["functional"]},
+        {"type": "functional", "label": "network restore", "pdu": "85 81", "requires": ["functional"]},
+        {"type": "functional", "label": "network restore", "pdu": "10 81", "requires": ["functional"]}
+      ]
+    }
+  ],
+  "cleanup": [
+    {
+      "type": "request",
+      "label": "ECU Reset (cleanup)",
+      "pdu": "11 01",
+      "requires": ["reset_on_failure", "in_programming", "!check_failed", "!reset_sent"]
+    },
+    {
+      "type": "functional",
+      "label": "network restore",
+      "pdu": "10 83",
+      "requires": ["functional", "network_prepared"]
+    },
+    {
+      "type": "functional",
+      "label": "network restore",
+      "pdu": "28 80 01",
+      "requires": ["functional", "network_prepared"]
+    },
+    {
+      "type": "functional",
+      "label": "network restore",
+      "pdu": "31 82 FF 05",
+      "requires": ["functional", "network_prepared"]
+    },
+    {
+      "type": "functional",
+      "label": "network restore",
+      "pdu": "85 81",
+      "requires": ["functional", "network_prepared"]
+    },
+    {
+      "type": "functional",
+      "label": "network restore",
+      "pdu": "10 81",
+      "requires": ["functional", "network_prepared"]
+    }
+  ]
+}

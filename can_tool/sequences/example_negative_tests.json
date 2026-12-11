@@ -1,0 +1,68 @@
+{
+  "format": "stla-dcsd-sequence",
+  "version": 1,
+  "name": "Example: erase must be refused before security access",
+  "description": "A small test, not a programming flow: the ECU must refuse the erase routine while it is still locked, accept it after Security Access, and the tester then checks the response to a wrong sequence. Adjust the expected NRCs to what your FBL really answers. No HEX file is needed.",
+  "options": {
+    "functional": false,
+    "read_identification": false
+  },
+  "stages": [
+    {
+      "code": "T1",
+      "title": "Programming Session",
+      "steps": [
+        {"type": "request", "label": "Programming Session", "pdu": "10 02", "expect": "50 02"}
+      ]
+    },
+    {
+      "code": "T2",
+      "title": "Erase while locked",
+      "detail": "31 01 FF 00 must be answered with a negative response (33, 24 or 22)",
+      "steps": [
+        {"type": "request", "label": "Erase while locked", "pdu": "31 01 FF 00", "expect_nrc": ["33", "24", "22"]}
+      ]
+    },
+    {
+      "code": "T3",
+      "title": "Pause",
+      "steps": [
+        {"type": "delay", "ms": 500}
+      ]
+    },
+    {
+      "code": "T4",
+      "title": "Security Access",
+      "steps": [
+        {"type": "security_access"}
+      ]
+    },
+    {
+      "code": "T5",
+      "title": "Wrong sequence",
+      "detail": "34 before a fingerprint must be refused (24 or 22)",
+      "steps": [
+        {"type": "request", "label": "Request Download too early", "pdu": "34 00 44 10 02 00 00 00 00 10 00", "expect_nrc": ["24", "22"]}
+      ]
+    },
+    {
+      "code": "T6",
+      "title": "Write Fingerprint",
+      "steps": [
+        {"type": "request", "label": "Write Fingerprint", "pdu": "2E F1 5A {fingerprint}", "expect": "6E F1 5A"},
+        {"type": "tester_present", "action": "start"}
+      ]
+    },
+    {
+      "code": "T7",
+      "title": "ECU Reset",
+      "steps": [
+        {"type": "tester_present", "action": "stop"},
+        {"type": "request", "label": "ECU Reset", "pdu": "11 01", "expect": "51 01"}
+      ]
+    }
+  ],
+  "cleanup": [
+    {"type": "request", "label": "ECU Reset (cleanup)", "pdu": "11 01", "requires": ["reset_on_failure", "in_programming", "!reset_sent"]}
+  ]
+}

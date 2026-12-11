@@ -1,0 +1,5 @@
+-r requirements.txt
+
+# Needed only to build CAN_Tool.exe (build_exe.bat)
+pyinstaller
+Pillow
