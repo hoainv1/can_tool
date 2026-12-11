@@ -2,8 +2,8 @@
 setlocal
 
 set "SPEC=spec\can_tool.spec"
-set "VENV_64=.venv313\Scripts\python.exe"
-set "VENV_32=.venv313-32\Scripts\python.exe"
+set "VENV_64=.venv314\Scripts\python.exe"
+set "VENV_32=.venv314-32\Scripts\python.exe"
 set "ARCH_LABEL="
 set "VENV="
 set "INTERACTIVE=1"
